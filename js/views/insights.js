@@ -91,8 +91,9 @@ export async function renderInsights(container) {
     { key: 'peak_urge', label: 'Peak urge', color: '#ff6b7a', bg: 'rgba(255, 107, 122, 0.14)' },
     { key: 'pressure', label: 'Pressure', color: '#ffa94d', bg: 'rgba(255, 169, 77, 0.14)' },
     { key: 'guilt', label: 'Guilt', color: '#8b7cf6', bg: 'rgba(139, 124, 246, 0.14)' },
+    { key: 'other_cravings', label: 'Other cravings', color: '#4ecdc4', bg: 'rgba(78, 205, 196, 0.14)' },
   ];
-  const visibleSeries = new Set(['peak_urge', 'pressure', 'guilt']);
+  const visibleSeries = new Set(['peak_urge', 'pressure', 'guilt', 'other_cravings']);
 
   function getChartDays(range) {
     const todayStr = dateKey(new Date());
@@ -335,6 +336,7 @@ export async function renderInsights(container) {
     const urge30 = refs30.map(r => r.peak_urge).filter(v => v != null);
     const press30 = refs30.map(r => r.pressure).filter(v => v != null);
     const guilt30 = refs30.map(r => r.guilt).filter(v => v != null);
+    const other30 = refs30.map(r => r.other_cravings).filter(v => v != null);
     const wInt30 = worries30.map(w => w.intensity).filter(v => v != null && v > 0);
 
     const dowNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -369,6 +371,7 @@ export async function renderInsights(container) {
             ${snapshotRow('Avg peak urge', avgStr(urge30), `${urge30.length} day${urge30.length !== 1 ? 's' : ''}`, scoreColor(avgStr(urge30)))}
             ${snapshotRow('Avg pressure', avgStr(press30), `${press30.length} rated`, scoreColor(avgStr(press30)))}
             ${snapshotRow('Avg guilt', avgStr(guilt30), `${guilt30.length} rated`, scoreColor(avgStr(guilt30)))}
+            ${snapshotRow('Avg other cravings', avgStr(other30), `${other30.length} rated`, scoreColor(avgStr(other30)))}
             <div style="display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 0">
               <div>
                 <span style="font-size:0.875rem;color:var(--text)">Avg worry intensity</span>
@@ -471,6 +474,12 @@ export async function renderInsights(container) {
               <svg class="day-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-3);flex-shrink:0;transition:transform 0.2s ease"><polyline points="6 9 12 15 18 9"/></svg>
             </div>
             <div class="day-detail" style="display:none;padding:0 16px 14px">
+              ${ref?.other_cravings != null ? `
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:${notes || dayWorries.length > 0 ? '8px' : '0'}">
+                  <span style="font-size:0.8125rem;color:var(--text-2)">Other cravings</span>
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:0.8125rem;font-weight:600;color:${scoreColor(ref.other_cravings)}">${ref.other_cravings}/10</span>
+                </div>
+              ` : ''}
               ${notes ? `
                 <div style="padding:10px 12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.8125rem;color:var(--text-2);line-height:1.45;white-space:pre-wrap;margin-bottom:${dayWorries.length > 0 ? '8px' : '0'}">${esc(notes)}</div>
               ` : ''}
@@ -489,7 +498,7 @@ export async function renderInsights(container) {
                   `).join('')}
                 </div>
               ` : ''}
-              ${!notes && dayWorries.length === 0 ? `
+              ${!notes && dayWorries.length === 0 && ref?.other_cravings == null ? `
                 <div style="font-size:0.75rem;color:var(--text-3);font-style:italic">No notes or worries recorded</div>
               ` : ''}
               <div style="margin-top:10px;display:flex;justify-content:flex-end">

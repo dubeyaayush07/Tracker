@@ -17,8 +17,7 @@ export async function renderReflect(container, params = {}) {
   let slipped = null;
   let selectedSubstance = null;
   let peakUrge = 1;
-  let pressureVal = 0;
-  let guiltVal = 0;
+  let optionalValues = { pressure: 0, guilt: 0, other_cravings: 0 };
   let observations = '';
 
   async function loadDateData(date) {
@@ -32,12 +31,15 @@ export async function renderReflect(container, params = {}) {
     slipped = existing?.slipped ?? null;
     selectedSubstance = existing?.slip_substance || null;
     peakUrge = existing?.peak_urge ?? 1;
-    pressureVal = existing?.pressure ?? 0;
-    guiltVal = existing?.guilt ?? 0;
+    optionalValues = {
+      pressure: existing?.pressure ?? 0,
+      guilt: existing?.guilt ?? 0,
+      other_cravings: existing?.other_cravings ?? 0,
+    };
     observations = existing?.observations || '';
   }
 
-  function optionalSlider(id, label, value) {
+  function optionalSlider(id, label, value, sublabel = 'Overall') {
     const val = value ?? 0;
     const isSkip = val === 0;
     return `
@@ -45,7 +47,7 @@ export async function renderReflect(container, params = {}) {
         <label class="form-label">${label} <span style="color:var(--text-3);font-weight:400;text-transform:none">(optional)</span></label>
         <div class="slider-container">
           <div class="slider-label-row">
-            <span class="slider-label" style="font-size:0.875rem;color:var(--text-2)">Overall</span>
+            <span class="slider-label" style="font-size:0.875rem;color:var(--text-2)">${sublabel}</span>
             <span class="slider-value" id="val-${id}" style="${isSkip ? 'font-size:0.9375rem;color:var(--text-3)' : ''}">${isSkip ? 'Skip' : val}</span>
           </div>
           <input type="range" id="range-${id}" min="0" max="10" value="${val}" aria-label="${label}">
@@ -142,8 +144,9 @@ export async function renderReflect(container, params = {}) {
             </div>
           </div>
 
-          ${optionalSlider('pressure', 'Pressure', pressureVal)}
-          ${optionalSlider('guilt', 'Guilt', guiltVal)}
+          ${optionalSlider('pressure', 'Pressure', optionalValues.pressure)}
+          ${optionalSlider('guilt', 'Guilt', optionalValues.guilt)}
+          ${optionalSlider('other_cravings', 'Other cravings', optionalValues.other_cravings, 'Food, media, stimulation')}
 
           <div class="form-group">
             <label class="form-label">Any observations? <span style="color:var(--text-3);font-weight:400;text-transform:none">(optional)</span></label>
@@ -198,13 +201,12 @@ export async function renderReflect(container, params = {}) {
       peakVal.textContent = peakUrge;
     });
 
-    ['pressure', 'guilt'].forEach(id => {
+    Object.keys(optionalValues).forEach(id => {
       const range = container.querySelector(`#range-${id}`);
       const valEl = container.querySelector(`#val-${id}`);
       range?.addEventListener('input', () => {
         const v = parseInt(range.value, 10);
-        if (id === 'pressure') pressureVal = v;
-        else guiltVal = v;
+        optionalValues[id] = v;
         if (v === 0) {
           valEl.textContent = 'Skip';
           valEl.style.fontSize = '0.9375rem';
@@ -239,8 +241,9 @@ export async function renderReflect(container, params = {}) {
         slipped: slipped,
         slip_substance: slipped === true ? selectedSubstance : null,
         peak_urge: peakUrge,
-        pressure: pressureVal > 0 ? pressureVal : null,
-        guilt: guiltVal > 0 ? guiltVal : null,
+        pressure: optionalValues.pressure > 0 ? optionalValues.pressure : null,
+        guilt: optionalValues.guilt > 0 ? optionalValues.guilt : null,
+        other_cravings: optionalValues.other_cravings > 0 ? optionalValues.other_cravings : null,
         unstructured_time: existing?.unstructured_time ?? null,
         triggers: existing?.triggers || [],
         good_factors: existing?.good_factors || [],
