@@ -2,6 +2,8 @@ import { dbPut, generateId, getReflectionByDate, getWorriesByDate, deleteWorry }
 import { getToday, getYesterday, formatDate, formatShortDate, parseDateKey } from '../utils/time.js';
 import { navigate, showToast } from '../app.js';
 
+const ACTIVITIES = ['Study', 'Gym', 'Gaming'];
+
 function esc(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -18,6 +20,7 @@ export async function renderReflect(container, params = {}) {
   let selectedSubstance = null;
   let peakUrge = 1;
   let optionalValues = { pressure: 0, guilt: 0, other_cravings: 0 };
+  let selectedActivities = new Set();
   let observations = '';
 
   async function loadDateData(date) {
@@ -36,6 +39,7 @@ export async function renderReflect(container, params = {}) {
       guilt: existing?.guilt ?? 0,
       other_cravings: existing?.other_cravings ?? 0,
     };
+    selectedActivities = new Set(existing?.activities || []);
     observations = existing?.observations || '';
   }
 
@@ -149,6 +153,15 @@ export async function renderReflect(container, params = {}) {
           ${optionalSlider('other_cravings', 'Other cravings', optionalValues.other_cravings, 'Food, media, stimulation')}
 
           <div class="form-group">
+            <label class="form-label">Today included <span style="color:var(--text-3);font-weight:400;text-transform:none">(optional)</span></label>
+            <div class="tag-group" id="activities-group">
+              ${ACTIVITIES.map(a => `
+                <button class="tag-btn ${selectedActivities.has(a) ? 'active' : ''}" data-activity="${a}">${a}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="form-group">
             <label class="form-label">Any observations? <span style="color:var(--text-3);font-weight:400;text-transform:none">(optional)</span></label>
             <textarea id="reflect-notes" placeholder="Gym helped a lot today. Urge peaked around 9 PM…" rows="4">${esc(observations)}</textarea>
           </div>
@@ -219,6 +232,15 @@ export async function renderReflect(container, params = {}) {
       });
     });
 
+    container.querySelectorAll('#activities-group .tag-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.activity;
+        if (selectedActivities.has(act)) selectedActivities.delete(act);
+        else selectedActivities.add(act);
+        btn.classList.toggle('active');
+      });
+    });
+
     container.querySelector('#reflect-notes')?.addEventListener('input', (e) => {
       observations = e.target.value;
     });
@@ -244,6 +266,7 @@ export async function renderReflect(container, params = {}) {
         pressure: optionalValues.pressure > 0 ? optionalValues.pressure : null,
         guilt: optionalValues.guilt > 0 ? optionalValues.guilt : null,
         other_cravings: optionalValues.other_cravings > 0 ? optionalValues.other_cravings : null,
+        activities: Array.from(selectedActivities),
         unstructured_time: existing?.unstructured_time ?? null,
         triggers: existing?.triggers || [],
         good_factors: existing?.good_factors || [],

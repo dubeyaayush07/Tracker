@@ -353,6 +353,23 @@ export async function renderInsights(container) {
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 10);
 
+    const activityStats = ['Study', 'Gym', 'Gaming']
+      .map(act => {
+        const withRefs = refs30.filter(r => (r.activities || []).includes(act));
+        const withoutRefs = refs30.filter(r => !(r.activities || []).includes(act));
+        const metricAvg = (list, key) => avgStr(list.map(r => r[key]).filter(v => v != null));
+        return {
+          act,
+          daysCount: withRefs.length,
+          metrics: [
+            { label: 'Urge', withVal: metricAvg(withRefs, 'peak_urge'), withoutVal: metricAvg(withoutRefs, 'peak_urge') },
+            { label: 'Press', withVal: metricAvg(withRefs, 'pressure'), withoutVal: metricAvg(withoutRefs, 'pressure') },
+            { label: 'Guilt', withVal: metricAvg(withRefs, 'guilt'), withoutVal: metricAvg(withoutRefs, 'guilt') },
+          ],
+        };
+      })
+      .filter(item => item.daysCount > 0);
+
     const snapshotRow = (label, val, sub, color = 'var(--text)') => `
       <div style="display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--border)">
         <div>
@@ -379,6 +396,33 @@ export async function renderInsights(container) {
               </div>
               <span style="font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:600;color:${scoreColor(avgStr(wInt30))}">${avgStr(wInt30)}</span>
             </div>
+          </div>
+        `}
+      </div>
+
+      <div class="insight-card">
+        <div class="insight-card-title">Activity vs. mental load (30d)</div>
+        ${activityStats.length === 0 ? `<div style="font-size:0.875rem;color:var(--text-3);padding:8px 0">Tap Study, Gym, or Gaming in Reflection to compare with Pressure, Guilt, and Urge.</div>` : `
+          <div style="display:flex;flex-direction:column">
+            ${activityStats.map((item, idx) => `
+              <div style="padding:10px 0;${idx < activityStats.length - 1 ? 'border-bottom:1px solid var(--border);' : ''}">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
+                  <span style="font-size:0.875rem;font-weight:600;color:var(--text)">${item.act}</span>
+                  <span style="font-size:0.75rem;color:var(--text-3)">${item.daysCount} day${item.daysCount !== 1 ? 's' : ''}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:0.75rem">
+                  ${item.metrics.map(m => `
+                    <div>
+                      <div style="color:var(--text-3)">${m.label}</div>
+                      <div style="font-family:'JetBrains Mono',monospace;margin-top:2px">
+                        <span style="color:${scoreColor(m.withVal)};font-weight:600">${m.withVal}</span>
+                        <span style="color:var(--text-3)"> vs ${m.withoutVal}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
           </div>
         `}
       </div>
@@ -440,6 +484,7 @@ export async function renderInsights(container) {
         const slipped = ref ? (ref.slipped ? '✗' : '✓') : '—';
         const slippedColor = ref ? (ref.slipped ? 'var(--danger)' : 'var(--success)') : 'var(--text-3)';
         const notes = ref?.observations?.trim() || '';
+        const dayActivities = ref?.activities || [];
         const isLast = idx === visibleDays.length - 1;
 
         return `
@@ -474,6 +519,13 @@ export async function renderInsights(container) {
               <svg class="day-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-3);flex-shrink:0;transition:transform 0.2s ease"><polyline points="6 9 12 15 18 9"/></svg>
             </div>
             <div class="day-detail" style="display:none;padding:0 16px 14px">
+              ${dayActivities.length > 0 ? `
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:${ref?.other_cravings != null || notes || dayWorries.length > 0 ? '8px' : '0'}">
+                  ${dayActivities.map(a => `
+                    <span style="padding:3px 9px;border-radius:var(--radius-full);background:var(--primary-dim);color:var(--primary);font-size:0.75rem;font-weight:500">${esc(a)}</span>
+                  `).join('')}
+                </div>
+              ` : ''}
               ${ref?.other_cravings != null ? `
                 <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:${notes || dayWorries.length > 0 ? '8px' : '0'}">
                   <span style="font-size:0.8125rem;color:var(--text-2)">Other cravings</span>
@@ -498,7 +550,7 @@ export async function renderInsights(container) {
                   `).join('')}
                 </div>
               ` : ''}
-              ${!notes && dayWorries.length === 0 && ref?.other_cravings == null ? `
+              ${!notes && dayWorries.length === 0 && ref?.other_cravings == null && dayActivities.length === 0 ? `
                 <div style="font-size:0.75rem;color:var(--text-3);font-style:italic">No notes or worries recorded</div>
               ` : ''}
               <div style="margin-top:10px;display:flex;justify-content:flex-end">
