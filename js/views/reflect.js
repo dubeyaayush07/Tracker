@@ -19,7 +19,7 @@ export async function renderReflect(container, params = {}) {
   let slipped = null;
   let selectedSubstance = null;
   let peakUrge = 1;
-  let optionalValues = { pressure: 0, guilt: 0, other_cravings: 0 };
+  let optionalValues = { pressure: 0, guilt: 0, suffering: 0, other_cravings: 0 };
   let selectedActivities = new Set();
   let observations = '';
 
@@ -37,6 +37,7 @@ export async function renderReflect(container, params = {}) {
     optionalValues = {
       pressure: existing?.pressure ?? 0,
       guilt: existing?.guilt ?? 0,
+      suffering: existing?.suffering ?? 0,
       other_cravings: existing?.other_cravings ?? 0,
     };
     selectedActivities = new Set(existing?.activities || []);
@@ -150,6 +151,7 @@ export async function renderReflect(container, params = {}) {
 
           ${optionalSlider('pressure', 'Pressure', optionalValues.pressure)}
           ${optionalSlider('guilt', 'Guilt', optionalValues.guilt)}
+          ${optionalSlider('suffering', 'Suffering', optionalValues.suffering)}
           ${optionalSlider('other_cravings', 'Other cravings', optionalValues.other_cravings, 'Food, media, stimulation')}
 
           <div class="form-group">
@@ -265,6 +267,7 @@ export async function renderReflect(container, params = {}) {
         peak_urge: peakUrge,
         pressure: optionalValues.pressure > 0 ? optionalValues.pressure : null,
         guilt: optionalValues.guilt > 0 ? optionalValues.guilt : null,
+        suffering: optionalValues.suffering > 0 ? optionalValues.suffering : null,
         other_cravings: optionalValues.other_cravings > 0 ? optionalValues.other_cravings : null,
         activities: Array.from(selectedActivities),
         unstructured_time: existing?.unstructured_time ?? null,

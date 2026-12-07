@@ -91,9 +91,10 @@ export async function renderInsights(container) {
     { key: 'peak_urge', label: 'Peak urge', color: '#ff6b7a', bg: 'rgba(255, 107, 122, 0.14)' },
     { key: 'pressure', label: 'Pressure', color: '#ffa94d', bg: 'rgba(255, 169, 77, 0.14)' },
     { key: 'guilt', label: 'Guilt', color: '#8b7cf6', bg: 'rgba(139, 124, 246, 0.14)' },
+    { key: 'suffering', label: 'Suffering', color: '#60a5fa', bg: 'rgba(96, 165, 250, 0.14)' },
     { key: 'other_cravings', label: 'Other cravings', color: '#4ecdc4', bg: 'rgba(78, 205, 196, 0.14)' },
   ];
-  const visibleSeries = new Set(['peak_urge', 'pressure', 'guilt', 'other_cravings']);
+  const visibleSeries = new Set(['peak_urge', 'pressure', 'guilt', 'suffering', 'other_cravings']);
 
   function getChartDays(range) {
     const todayStr = dateKey(new Date());
@@ -336,6 +337,7 @@ export async function renderInsights(container) {
     const urge30 = refs30.map(r => r.peak_urge).filter(v => v != null);
     const press30 = refs30.map(r => r.pressure).filter(v => v != null);
     const guilt30 = refs30.map(r => r.guilt).filter(v => v != null);
+    const suff30 = refs30.map(r => r.suffering).filter(v => v != null);
     const other30 = refs30.map(r => r.other_cravings).filter(v => v != null);
     const wInt30 = worries30.map(w => w.intensity).filter(v => v != null && v > 0);
 
@@ -363,6 +365,7 @@ export async function renderInsights(container) {
           daysCount: withRefs.length,
           metrics: [
             { label: 'Urge', withVal: metricAvg(withRefs, 'peak_urge'), withoutVal: metricAvg(withoutRefs, 'peak_urge') },
+            { label: 'Suffering', withVal: metricAvg(withRefs, 'suffering'), withoutVal: metricAvg(withoutRefs, 'suffering') },
             { label: 'Press', withVal: metricAvg(withRefs, 'pressure'), withoutVal: metricAvg(withoutRefs, 'pressure') },
             { label: 'Guilt', withVal: metricAvg(withRefs, 'guilt'), withoutVal: metricAvg(withoutRefs, 'guilt') },
           ],
@@ -388,6 +391,7 @@ export async function renderInsights(container) {
             ${snapshotRow('Avg peak urge', avgStr(urge30), `${urge30.length} day${urge30.length !== 1 ? 's' : ''}`, scoreColor(avgStr(urge30)))}
             ${snapshotRow('Avg pressure', avgStr(press30), `${press30.length} rated`, scoreColor(avgStr(press30)))}
             ${snapshotRow('Avg guilt', avgStr(guilt30), `${guilt30.length} rated`, scoreColor(avgStr(guilt30)))}
+            ${snapshotRow('Avg suffering', avgStr(suff30), `${suff30.length} rated`, scoreColor(avgStr(suff30)))}
             ${snapshotRow('Avg other cravings', avgStr(other30), `${other30.length} rated`, scoreColor(avgStr(other30)))}
             <div style="display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 0">
               <div>
@@ -410,7 +414,7 @@ export async function renderInsights(container) {
                   <span style="font-size:0.875rem;font-weight:600;color:var(--text)">${item.act}</span>
                   <span style="font-size:0.75rem;color:var(--text-3)">${item.daysCount} day${item.daysCount !== 1 ? 's' : ''}</span>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:0.75rem">
+                <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:0.75rem">
                   ${item.metrics.map(m => `
                     <div>
                       <div style="color:var(--text-3)">${m.label}</div>
@@ -520,18 +524,21 @@ export async function renderInsights(container) {
             </div>
             <div class="day-detail" style="display:none;padding:0 16px 14px">
               ${dayActivities.length > 0 ? `
-                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:${ref?.other_cravings != null || notes || dayWorries.length > 0 ? '8px' : '0'}">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:${ref?.suffering != null || ref?.other_cravings != null || notes || dayWorries.length > 0 ? '8px' : '0'}">
                   ${dayActivities.map(a => `
                     <span style="padding:3px 9px;border-radius:var(--radius-full);background:var(--primary-dim);color:var(--primary);font-size:0.75rem;font-weight:500">${esc(a)}</span>
                   `).join('')}
                 </div>
               ` : ''}
-              ${ref?.other_cravings != null ? `
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:${notes || dayWorries.length > 0 ? '8px' : '0'}">
-                  <span style="font-size:0.8125rem;color:var(--text-2)">Other cravings</span>
-                  <span style="font-family:'JetBrains Mono',monospace;font-size:0.8125rem;font-weight:600;color:${scoreColor(ref.other_cravings)}">${ref.other_cravings}/10</span>
+              ${[
+                ['Suffering', ref?.suffering],
+                ['Other cravings', ref?.other_cravings],
+              ].filter(([, val]) => val != null).map(([label, val]) => `
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:8px">
+                  <span style="font-size:0.8125rem;color:var(--text-2)">${label}</span>
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:0.8125rem;font-weight:600;color:${scoreColor(val)}">${val}/10</span>
                 </div>
-              ` : ''}
+              `).join('')}
               ${notes ? `
                 <div style="padding:10px 12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.8125rem;color:var(--text-2);line-height:1.45;white-space:pre-wrap;margin-bottom:${dayWorries.length > 0 ? '8px' : '0'}">${esc(notes)}</div>
               ` : ''}
@@ -550,7 +557,7 @@ export async function renderInsights(container) {
                   `).join('')}
                 </div>
               ` : ''}
-              ${!notes && dayWorries.length === 0 && ref?.other_cravings == null && dayActivities.length === 0 ? `
+              ${!notes && dayWorries.length === 0 && ref?.suffering == null && ref?.other_cravings == null && dayActivities.length === 0 ? `
                 <div style="font-size:0.75rem;color:var(--text-3);font-style:italic">No notes or worries recorded</div>
               ` : ''}
               <div style="margin-top:10px;display:flex;justify-content:flex-end">
