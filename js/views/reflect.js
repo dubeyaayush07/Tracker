@@ -2,7 +2,7 @@ import { dbPut, generateId, getReflectionByDate, getWorriesByDate, deleteWorry }
 import { getToday, getYesterday, formatDate, formatShortDate, parseDateKey } from '../utils/time.js';
 import { navigate, showToast } from '../app.js';
 
-const ACTIVITIES = ['Study', 'Gym', 'Gaming'];
+const ACTIVITIES = ['Study', 'Gym'];
 
 function esc(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -40,7 +40,7 @@ export async function renderReflect(container, params = {}) {
       suffering: existing?.suffering ?? 0,
       other_cravings: existing?.other_cravings ?? 0,
     };
-    selectedActivities = new Set(existing?.activities || []);
+    selectedActivities = new Set((existing?.activities || []).filter(a => ACTIVITIES.includes(a)));
     observations = existing?.observations || '';
   }
 

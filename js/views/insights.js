@@ -355,7 +355,7 @@ export async function renderInsights(container) {
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 10);
 
-    const activityStats = ['Study', 'Gym', 'Gaming']
+    const activityStats = ['Study', 'Gym']
       .map(act => {
         const withRefs = refs30.filter(r => (r.activities || []).includes(act));
         const withoutRefs = refs30.filter(r => !(r.activities || []).includes(act));
@@ -406,7 +406,7 @@ export async function renderInsights(container) {
 
       <div class="insight-card">
         <div class="insight-card-title">Activity vs. mental load (30d)</div>
-        ${activityStats.length === 0 ? `<div style="font-size:0.875rem;color:var(--text-3);padding:8px 0">Tap Study, Gym, or Gaming in Reflection to compare with Pressure, Guilt, and Urge.</div>` : `
+        ${activityStats.length === 0 ? `<div style="font-size:0.875rem;color:var(--text-3);padding:8px 0">Tap Study or Gym in Reflection to compare with Pressure, Guilt, and Urge.</div>` : `
           <div style="display:flex;flex-direction:column">
             ${activityStats.map((item, idx) => `
               <div style="padding:10px 0;${idx < activityStats.length - 1 ? 'border-bottom:1px solid var(--border);' : ''}">
