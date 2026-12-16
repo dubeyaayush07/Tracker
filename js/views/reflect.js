@@ -19,8 +19,9 @@ export async function renderReflect(container, params = {}) {
   let slipped = null;
   let selectedSubstance = null;
   let peakUrge = 1;
-  let optionalValues = { pressure: 0, guilt: 0, suffering: 0, other_cravings: 0 };
+  let optionalValues = { pressure: 0, suffering: 0, other_cravings: 0 };
   let selectedActivities = new Set();
+  let preservedActivities = [];
   let observations = '';
 
   async function loadDateData(date) {
@@ -31,16 +32,21 @@ export async function renderReflect(container, params = {}) {
     ]);
     existing = ref;
     dayWorries = worries;
-    slipped = existing?.slipped ?? null;
+    slipped = existing?.slipped === true || existing?.slipped === 'true'
+      ? true
+      : existing?.slipped === false || existing?.slipped === 'false'
+        ? false
+        : null;
     selectedSubstance = existing?.slip_substance || null;
     peakUrge = existing?.peak_urge ?? 1;
     optionalValues = {
       pressure: existing?.pressure ?? 0,
-      guilt: existing?.guilt ?? 0,
       suffering: existing?.suffering ?? 0,
       other_cravings: existing?.other_cravings ?? 0,
     };
-    selectedActivities = new Set((existing?.activities || []).filter(a => ACTIVITIES.includes(a)));
+    const existingActivities = existing?.activities || [];
+    selectedActivities = new Set(existingActivities.filter(a => ACTIVITIES.includes(a)));
+    preservedActivities = existingActivities.filter(a => !ACTIVITIES.includes(a));
     observations = existing?.observations || '';
   }
 
@@ -150,7 +156,6 @@ export async function renderReflect(container, params = {}) {
           </div>
 
           ${optionalSlider('pressure', 'Pressure', optionalValues.pressure)}
-          ${optionalSlider('guilt', 'Guilt', optionalValues.guilt)}
           ${optionalSlider('suffering', 'Suffering', optionalValues.suffering)}
           ${optionalSlider('other_cravings', 'Other cravings', optionalValues.other_cravings, 'Food, media, stimulation')}
 
@@ -258,6 +263,11 @@ export async function renderReflect(container, params = {}) {
     });
 
     container.querySelector('#save-reflect-btn')?.addEventListener('click', async () => {
+      if (slipped !== true && slipped !== false) {
+        showToast('Select Yes or No for Did I slip?');
+        container.querySelector('#slip-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       const notes = observations.trim();
       const entry = {
         id: existing?.id || generateId(),
@@ -266,10 +276,10 @@ export async function renderReflect(container, params = {}) {
         slip_substance: slipped === true ? selectedSubstance : null,
         peak_urge: peakUrge,
         pressure: optionalValues.pressure > 0 ? optionalValues.pressure : null,
-        guilt: optionalValues.guilt > 0 ? optionalValues.guilt : null,
+        guilt: existing?.guilt ?? null,
         suffering: optionalValues.suffering > 0 ? optionalValues.suffering : null,
         other_cravings: optionalValues.other_cravings > 0 ? optionalValues.other_cravings : null,
-        activities: Array.from(selectedActivities),
+        activities: [...Array.from(selectedActivities), ...preservedActivities],
         unstructured_time: existing?.unstructured_time ?? null,
         triggers: existing?.triggers || [],
         good_factors: existing?.good_factors || [],

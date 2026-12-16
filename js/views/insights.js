@@ -51,9 +51,28 @@ function avgStr(nums) {
 function scoreColor(val) {
   if (val === null || val === undefined || val === '—') return 'var(--text-3)';
   const n = Number(val);
-  if (n >= 7) return 'var(--danger)';
-  if (n >= 4) return 'var(--warning)';
+  if (n >= 8) return 'var(--danger)';
+  if (n >= 5) return 'var(--warning)';
   return 'var(--text)';
+}
+
+function isSlipped(r) {
+  return r?.slipped === true || r?.slipped === 'true';
+}
+
+function isClear(r) {
+  return r?.slipped === false || r?.slipped === 'false';
+}
+
+function getLastNDays(n) {
+  const days = [];
+  const today = new Date();
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    days.push(dateKey(d));
+  }
+  return days;
 }
 
 export async function renderInsights(container) {
@@ -87,14 +106,15 @@ export async function renderInsights(container) {
   let activeTab = 'trends';
   let chartRange = '14';
   let daysLimit = 30;
+  const days90 = getLastNDays(90);
+  const days90Set = new Set(days90);
   const MENTAL_SERIES = [
     { key: 'peak_urge', label: 'Peak urge', color: '#ff6b7a', bg: 'rgba(255, 107, 122, 0.14)' },
     { key: 'pressure', label: 'Pressure', color: '#ffa94d', bg: 'rgba(255, 169, 77, 0.14)' },
-    { key: 'guilt', label: 'Guilt', color: '#8b7cf6', bg: 'rgba(139, 124, 246, 0.14)' },
     { key: 'suffering', label: 'Suffering', color: '#60a5fa', bg: 'rgba(96, 165, 250, 0.14)' },
     { key: 'other_cravings', label: 'Other cravings', color: '#4ecdc4', bg: 'rgba(78, 205, 196, 0.14)' },
   ];
-  const visibleSeries = new Set(['peak_urge', 'pressure', 'guilt', 'suffering', 'other_cravings']);
+  const visibleSeries = new Set(['peak_urge', 'pressure']);
 
   function getChartDays(range) {
     const todayStr = dateKey(new Date());
@@ -215,13 +235,13 @@ export async function renderInsights(container) {
   }
 
   function renderTrends() {
-    const slippedDates = new Set(reflections.filter(r => r.slipped).map(r => r.date));
-    const clearDays = reflections.filter(r => !r.slipped).length;
+    const slippedDates = new Set(reflections.filter(isSlipped).map(r => r.date));
+    const clearDates = new Set(reflections.filter(isClear).map(r => r.date));
+    const clearDays = clearDates.size;
 
     const refs7 = reflections.filter(r => last7Set.has(r.date));
     const avgUrge7 = avgStr(refs7.map(r => r.peak_urge).filter(v => v != null));
     const avgPress7 = avgStr(refs7.map(r => r.pressure).filter(v => v != null));
-    const avgGuilt7 = avgStr(refs7.map(r => r.guilt).filter(v => v != null));
     const worries7Count = worries.filter(w => last7Set.has(getWorryDate(w))).length;
 
     const chartDays = getChartDays(chartRange);
@@ -258,8 +278,8 @@ export async function renderInsights(container) {
           <div class="stat-label">Worries noted (7d)</div>
         </div>
         <div class="stat-card">
-          <div class="stat-value" style="font-size:1.375rem;line-height:1.55">${avgPress7} <span style="color:var(--text-3)">/</span> ${avgGuilt7}</div>
-          <div class="stat-label">Press / Guilt avg (7d)</div>
+          <div class="stat-value">${avgPress7}</div>
+          <div class="stat-label">Avg pressure (7d)</div>
         </div>
       </div>
 
@@ -307,11 +327,11 @@ export async function renderInsights(container) {
         <div style="display:flex;flex-wrap:wrap;gap:5px;padding:4px 0">
           ${days30.map(d => `
             <div style="width:28px;height:28px;border-radius:6px;background:${
-              !reflMap[d] ? 'var(--surface-3)' :
-              slippedDates.has(d) ? 'var(--danger-dim)' : 'var(--success-dim)'
+              slippedDates.has(d) ? 'var(--danger-dim)' :
+              clearDates.has(d) ? 'var(--success-dim)' : 'var(--surface-3)'
             };display:flex;align-items:center;justify-content:center" title="${d}">
               ${slippedDates.has(d) ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>` :
-                reflMap[d] ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>` : ''}
+                clearDates.has(d) ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>` : ''}
             </div>
           `).join('')}
         </div>
@@ -332,49 +352,25 @@ export async function renderInsights(container) {
 
   function renderPatterns() {
     const refs30 = reflections.filter(r => days30Set.has(r.date));
-    const worries30 = worries.filter(w => days30Set.has(getWorryDate(w)));
+    const refs90 = reflections.filter(r => days90Set.has(r.date));
+    const worries90 = worries.filter(w => days90Set.has(getWorryDate(w)));
 
     const urge30 = refs30.map(r => r.peak_urge).filter(v => v != null);
     const press30 = refs30.map(r => r.pressure).filter(v => v != null);
-    const guilt30 = refs30.map(r => r.guilt).filter(v => v != null);
     const suff30 = refs30.map(r => r.suffering).filter(v => v != null);
     const other30 = refs30.map(r => r.other_cravings).filter(v => v != null);
-    const wInt30 = worries30.map(w => w.intensity).filter(v => v != null && v > 0);
 
     const dowNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const dowStats = dowNames.map((label, dow) => {
-      const dowDays = days30.filter(d => parseDateKey(d).getDay() === dow);
+      const dowDays = days90.filter(d => parseDateKey(d).getDay() === dow);
       const dowUrges = dowDays.map(d => reflMap[d]?.peak_urge).filter(v => v != null);
       const dowWorries = dowDays.reduce((s, d) => s + (worriesByDate[d]?.length || 0), 0);
       const avg = dowUrges.length ? parseFloat((dowUrges.reduce((s, n) => s + n, 0) / dowUrges.length).toFixed(1)) : null;
       return { label, avg, count: dowUrges.length, worries: dowWorries };
     });
 
-    const highWorries = worries30
-      .filter(w => w.intensity >= 7)
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      .slice(0, 10);
-
-    const activityStats = ['Study', 'Gym']
-      .map(act => {
-        const withRefs = refs30.filter(r => (r.activities || []).includes(act));
-        const withoutRefs = refs30.filter(r => !(r.activities || []).includes(act));
-        const metricAvg = (list, key) => avgStr(list.map(r => r[key]).filter(v => v != null));
-        return {
-          act,
-          daysCount: withRefs.length,
-          metrics: [
-            { label: 'Urge', withVal: metricAvg(withRefs, 'peak_urge'), withoutVal: metricAvg(withoutRefs, 'peak_urge') },
-            { label: 'Suffering', withVal: metricAvg(withRefs, 'suffering'), withoutVal: metricAvg(withoutRefs, 'suffering') },
-            { label: 'Press', withVal: metricAvg(withRefs, 'pressure'), withoutVal: metricAvg(withoutRefs, 'pressure') },
-            { label: 'Guilt', withVal: metricAvg(withRefs, 'guilt'), withoutVal: metricAvg(withoutRefs, 'guilt') },
-          ],
-        };
-      })
-      .filter(item => item.daysCount > 0);
-
-    const snapshotRow = (label, val, sub, color = 'var(--text)') => `
-      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--border)">
+    const snapshotRow = (label, val, sub, color = 'var(--text)', isLast = false) => `
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:8px 0${isLast ? ' 0' : ';border-bottom:1px solid var(--border)'}">
         <div>
           <span style="font-size:0.875rem;color:var(--text)">${label}</span>
           <span style="font-size:0.75rem;color:var(--text-3);margin-left:6px">${sub}</span>
@@ -386,87 +382,30 @@ export async function renderInsights(container) {
     return `
       <div class="insight-card">
         <div class="insight-card-title">30-day snapshot</div>
-        ${refs30.length === 0 && worries30.length === 0 ? `<div style="text-align:center;padding:24px 0;color:var(--text-3);font-size:0.875rem">No data in the last 30 days</div>` : `
+        ${refs30.length === 0 ? `<div style="text-align:center;padding:24px 0;color:var(--text-3);font-size:0.875rem">No data in the last 30 days</div>` : `
           <div style="display:flex;flex-direction:column">
             ${snapshotRow('Avg peak urge', avgStr(urge30), `${urge30.length} day${urge30.length !== 1 ? 's' : ''}`, scoreColor(avgStr(urge30)))}
             ${snapshotRow('Avg pressure', avgStr(press30), `${press30.length} rated`, scoreColor(avgStr(press30)))}
-            ${snapshotRow('Avg guilt', avgStr(guilt30), `${guilt30.length} rated`, scoreColor(avgStr(guilt30)))}
             ${snapshotRow('Avg suffering', avgStr(suff30), `${suff30.length} rated`, scoreColor(avgStr(suff30)))}
-            ${snapshotRow('Avg other cravings', avgStr(other30), `${other30.length} rated`, scoreColor(avgStr(other30)))}
-            <div style="display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 0">
-              <div>
-                <span style="font-size:0.875rem;color:var(--text)">Avg worry intensity</span>
-                <span style="font-size:0.75rem;color:var(--text-3);margin-left:6px">${wInt30.length} of ${worries30.length} rated</span>
-              </div>
-              <span style="font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:600;color:${scoreColor(avgStr(wInt30))}">${avgStr(wInt30)}</span>
-            </div>
+            ${snapshotRow('Avg other cravings', avgStr(other30), `${other30.length} rated`, scoreColor(avgStr(other30)), true)}
           </div>
         `}
       </div>
 
       <div class="insight-card">
-        <div class="insight-card-title">Activity vs. mental load (30d)</div>
-        ${activityStats.length === 0 ? `<div style="font-size:0.875rem;color:var(--text-3);padding:8px 0">Tap Study or Gym in Reflection to compare with Pressure, Guilt, and Urge.</div>` : `
-          <div style="display:flex;flex-direction:column">
-            ${activityStats.map((item, idx) => `
-              <div style="padding:10px 0;${idx < activityStats.length - 1 ? 'border-bottom:1px solid var(--border);' : ''}">
-                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
-                  <span style="font-size:0.875rem;font-weight:600;color:var(--text)">${item.act}</span>
-                  <span style="font-size:0.75rem;color:var(--text-3)">${item.daysCount} day${item.daysCount !== 1 ? 's' : ''}</span>
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:0.75rem">
-                  ${item.metrics.map(m => `
-                    <div>
-                      <div style="color:var(--text-3)">${m.label}</div>
-                      <div style="font-family:'JetBrains Mono',monospace;margin-top:2px">
-                        <span style="color:${scoreColor(m.withVal)};font-weight:600">${m.withVal}</span>
-                        <span style="color:var(--text-3)"> vs ${m.withoutVal}</span>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        `}
-      </div>
-
-      <div class="insight-card">
-        <div class="insight-card-title">Avg peak urge & worries by day (30d)</div>
-        ${refs30.length < 3 && worries30.length === 0 ? `<div style="text-align:center;padding:24px 0;color:var(--text-3);font-size:0.875rem">Log more reflections to spot weekly patterns</div>` : `
+        <div class="insight-card-title">Avg peak urge & worries by day (90d)</div>
+        ${refs90.length < 3 && worries90.length === 0 ? `<div style="text-align:center;padding:24px 0;color:var(--text-3);font-size:0.875rem">Log more reflections to spot weekly patterns</div>` : `
           <div style="display:flex;flex-direction:column;gap:10px">
             ${dowStats.map(d => `
               <div style="display:flex;align-items:center;gap:10px">
                 <div style="font-size:0.8125rem;width:36px;color:var(--text-2);font-weight:500">${d.label}</div>
                 <div style="flex:1;height:6px;background:var(--surface-3);border-radius:3px;overflow:hidden">
-                  <div style="height:100%;width:${d.avg !== null ? (d.avg / 10 * 100) : 0}%;background:${d.avg >= 7 ? 'var(--danger)' : d.avg >= 4 ? 'var(--warning)' : 'var(--primary)'};border-radius:3px;transition:width 0.4s ease"></div>
+                  <div style="height:100%;width:${d.avg !== null ? (d.avg / 10 * 100) : 0}%;background:${d.avg >= 8 ? 'var(--danger)' : d.avg >= 5 ? 'var(--warning)' : 'var(--primary)'};border-radius:3px;transition:width 0.4s ease"></div>
                 </div>
                 <div style="font-family:'JetBrains Mono',monospace;font-size:0.8125rem;color:${d.avg !== null ? 'var(--text)' : 'var(--text-3)'};width:30px;text-align:right">${d.avg !== null ? d.avg.toFixed(1) : '—'}</div>
                 <div style="font-size:0.75rem;color:var(--text-3);width:54px;text-align:right">${d.worries} ${d.worries === 1 ? 'worry' : 'worries'}</div>
               </div>
             `).join('')}
-          </div>
-        `}
-      </div>
-
-      <div class="insight-card">
-        <div class="insight-card-title">High-intensity worries (7+ · 30d)</div>
-        ${highWorries.length === 0 ? `<div style="font-size:0.875rem;color:var(--text-3);padding:8px 0">No worries rated 7 or higher in the last 30 days.</div>` : `
-          <div style="display:flex;flex-direction:column;gap:8px">
-            ${highWorries.map(w => {
-              const d = getWorryDate(w);
-              return `
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:var(--surface-2);border-radius:var(--radius-sm)">
-                  <div style="flex:1;min-width:0">
-                    <div style="font-size:0.875rem;color:var(--text);line-height:1.4;word-break:break-word">${esc(w.text)}</div>
-                    <div style="font-size:0.75rem;color:var(--text-3);margin-top:2px">${d ? formatShortDate(parseDateKey(d)) : ''}</div>
-                  </div>
-                  <span style="padding:3px 8px;border-radius:6px;background:${w.intensity >= 8 ? 'var(--danger-dim)' : 'var(--warning-dim)'};color:${w.intensity >= 8 ? 'var(--danger)' : 'var(--warning)'};font-family:'JetBrains Mono',monospace;font-size:0.75rem;font-weight:600;flex-shrink:0">
-                    ${w.intensity}/10
-                  </span>
-                </div>
-              `;
-            }).join('')}
           </div>
         `}
       </div>
@@ -483,10 +422,10 @@ export async function renderInsights(container) {
         const dayWorries = worriesByDate[d] || [];
         const peak = ref?.peak_urge ?? '—';
         const press = ref?.pressure ?? '—';
-        const guilt = ref?.guilt ?? '—';
+        const other = ref?.other_cravings ?? '—';
         const worryCount = dayWorries.length > 0 ? dayWorries.length : '—';
-        const slipped = ref ? (ref.slipped ? '✗' : '✓') : '—';
-        const slippedColor = ref ? (ref.slipped ? 'var(--danger)' : 'var(--success)') : 'var(--text-3)';
+        const slipped = isSlipped(ref) ? '✗' : isClear(ref) ? '✓' : '—';
+        const slippedColor = isSlipped(ref) ? 'var(--danger)' : isClear(ref) ? 'var(--success)' : 'var(--text-3)';
         const notes = ref?.observations?.trim() || '';
         const dayActivities = ref?.activities || [];
         const isLast = idx === visibleDays.length - 1;
@@ -508,8 +447,8 @@ export async function renderInsights(container) {
                   <div class="day-stat-key">Press</div>
                 </div>
                 <div class="day-stat">
-                  <div class="day-stat-val" style="color:${scoreColor(guilt)}">${guilt}</div>
-                  <div class="day-stat-key">Guilt</div>
+                  <div class="day-stat-val" style="color:${scoreColor(other)}">${other}</div>
+                  <div class="day-stat-key">Othr</div>
                 </div>
                 <div class="day-stat">
                   <div class="day-stat-val" style="color:${dayWorries.length > 0 ? 'var(--text)' : 'var(--text-3)'}">${worryCount}</div>
@@ -524,7 +463,7 @@ export async function renderInsights(container) {
             </div>
             <div class="day-detail" style="display:none;padding:0 16px 14px">
               ${dayActivities.length > 0 ? `
-                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:${ref?.suffering != null || ref?.other_cravings != null || notes || dayWorries.length > 0 ? '8px' : '0'}">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:${ref?.suffering != null || ref?.guilt != null || notes || dayWorries.length > 0 ? '8px' : '0'}">
                   ${dayActivities.map(a => `
                     <span style="padding:3px 9px;border-radius:var(--radius-full);background:var(--primary-dim);color:var(--primary);font-size:0.75rem;font-weight:500">${esc(a)}</span>
                   `).join('')}
@@ -532,7 +471,7 @@ export async function renderInsights(container) {
               ` : ''}
               ${[
                 ['Suffering', ref?.suffering],
-                ['Other cravings', ref?.other_cravings],
+                ['Guilt', ref?.guilt],
               ].filter(([, val]) => val != null).map(([label, val]) => `
                 <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:8px">
                   <span style="font-size:0.8125rem;color:var(--text-2)">${label}</span>
@@ -557,7 +496,7 @@ export async function renderInsights(container) {
                   `).join('')}
                 </div>
               ` : ''}
-              ${!notes && dayWorries.length === 0 && ref?.suffering == null && ref?.other_cravings == null && dayActivities.length === 0 ? `
+              ${!notes && dayWorries.length === 0 && ref?.suffering == null && ref?.guilt == null && dayActivities.length === 0 ? `
                 <div style="font-size:0.75rem;color:var(--text-3);font-style:italic">No notes or worries recorded</div>
               ` : ''}
               <div style="margin-top:10px;display:flex;justify-content:flex-end">

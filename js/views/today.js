@@ -1,6 +1,44 @@
-import { dbGetAll, generateId, getInsightsList, dbPut, getWorriesByDate, getSetting } from '../db.js';
-import { getToday, formatDate } from '../utils/time.js';
+import { dbGetAll, generateId, dbPut, getSetting } from '../db.js';
+import { getToday, formatDate, dateKey, parseDateKey } from '../utils/time.js';
 import { navigate, showToast } from '../app.js';
+
+function getWorryDate(w) {
+  if (w.date) return w.date;
+  if (w.createdAt) return dateKey(new Date(w.createdAt));
+  return null;
+}
+
+function shiftDateKey(key, deltaDays) {
+  const d = parseDateKey(key);
+  d.setDate(d.getDate() + deltaDays);
+  return dateKey(d);
+}
+
+function getStackedLoad(today, reflections, worries) {
+  const reflByDate = Object.fromEntries(reflections.map(r => [r.date, r]));
+  const worryCountByDate = {};
+  worries.forEach(w => {
+    const d = getWorryDate(w);
+    if (d) worryCountByDate[d] = (worryCountByDate[d] || 0) + 1;
+  });
+
+  const daySignals = (d) => {
+    const last3 = [d, shiftDateKey(d, -1), shiftDateKey(d, -2)];
+    const sigA = last3.filter(k => (reflByDate[k]?.peak_urge ?? 0) >= 8).length >= 2;
+    const sigB = (worryCountByDate[d] || 0) >= 4;
+    const sigC = (reflByDate[d]?.pressure ?? 0) >= 8;
+    return { sigA, sigB, sigC, active: Number(sigA) + Number(sigB) + Number(sigC) };
+  };
+
+  // Hold red for 48h after trigger day (today, yesterday, or 2 days ago)
+  const recentRed = [today, shiftDateKey(today, -1), shiftDateKey(today, -2)]
+    .some(d => daySignals(d).active >= 2);
+  if (recentRed) return 'red';
+
+  const todaySig = daySignals(today);
+  if (todaySig.sigA || todaySig.sigB) return 'yellow';
+  return 'quiet';
+}
 
 export async function renderToday(container) {
   const today = getToday();
@@ -9,15 +47,25 @@ export async function renderToday(container) {
   const dayPart = dateStr.split(',')[0];
   const restDate = dateStr.split(',').slice(1).join(',').trim();
 
-  const [allReflections, insights, todayWorries, lastBackup] = await Promise.all([
+  const [allReflections, allWorries, lastBackup] = await Promise.all([
     dbGetAll('reflections'),
-    getInsightsList(),
-    getWorriesByDate(today),
+    dbGetAll('worries'),
     getSetting('last_backup'),
   ]);
 
   const reflection = allReflections.find(r => r.date === today) || null;
-  const dailyInsight = insights.length > 0 ? insights[Math.floor(Math.random() * insights.length)] : null;
+  const todayWorries = allWorries.filter(w => getWorryDate(w) === today);
+  const loadLevel = getStackedLoad(today, allReflections, allWorries);
+
+  const loadBanner = loadLevel === 'red' ? `
+    <div style="margin:0 16px 12px;padding:11px 14px;border-radius:var(--radius-sm);background:var(--danger-dim);border:1px solid var(--danger);font-size:0.8125rem;color:var(--text);line-height:1.4">
+      Stacked load. Keep block list locked, minimum viable day, no optimization.
+    </div>
+  ` : loadLevel === 'yellow' ? `
+    <div style="margin:0 16px 12px;padding:11px 14px;border-radius:var(--radius-sm);background:var(--warning-dim);border:1px solid var(--warning);font-size:0.8125rem;color:var(--text);line-height:1.4">
+      Keep things simple today — no extra pressure or rule tweaks.
+    </div>
+  ` : '';
 
   const daysSinceBackup = lastBackup
     ? Math.floor((Date.now() - new Date(lastBackup).getTime()) / 86400000)
@@ -53,21 +101,15 @@ export async function renderToday(container) {
 
   container.innerHTML = `
     <div class="view-enter" style="padding-bottom:32px;">
-      ${dailyInsight ? `
-        <div style="padding:16px 16px 0;text-align:center">
-          <div style="font-style:italic;color:var(--text-2);font-size:0.875rem;background:var(--bg-2);padding:12px;border-radius:12px;border:1px solid var(--border)">
-            "${dailyInsight}"
-          </div>
-        </div>
-      ` : ''}
-
       <!-- Header -->
-      <div class="today-hero" style="padding-top:16px;">
+      <div class="today-hero">
         <div>
           <div class="today-date">${restDate}</div>
           <div class="today-day">${dayPart}</div>
         </div>
       </div>
+
+      ${loadBanner}
 
       ${reflectPrompt}
 
